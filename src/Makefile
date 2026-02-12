@@ -4,7 +4,7 @@
 .SUFFIXES:
 
 CC = gcc
-CFLAGS = -Wall -Werror
+CFLAGS = -Wall -Werror -Wno-deprecated
 LDFLAGS =
 
 # Note: -lnsl does not seem to work on Mac OS but will
@@ -16,7 +16,7 @@ INCLUDE = csapp.h
 OBJS = csapp.o
 INCLDIR = -I.
 
-PROGS = waitpid1
+PROGS = shell
 
 all: $(PROGS)
 
