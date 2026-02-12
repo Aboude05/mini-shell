@@ -1,12 +1,11 @@
 #include "execcmd.h"
 
-// void quit_handler(){
 
-// }
 void quit(){
+    
     pid_t pid = getpid();
     Kill(pid,SIGQUIT);
-    //Signal(SIGQUIT, quit_handler);
+    
 }   
 
 
