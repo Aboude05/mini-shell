@@ -12,8 +12,8 @@ LDFLAGS =
 #LIBS += -lsocket -lnsl -lrt
 LIBS += -lpthread
 
-INCLUDE = csapp.h readcmd.h
-OBJS = csapp.o readcmd.o
+INCLUDE = csapp.h readcmd.h execcmd.h
+OBJS = csapp.o readcmd.o execcmd.o
 INCLDIR = -I.
 
 PROGS = shell
