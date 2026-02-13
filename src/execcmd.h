@@ -10,6 +10,9 @@
 
 void quit();
 
-void commadansimple(char ***seq,int index_seq);
+void commadansimple(struct cmdline *l,int index_seq);
+
+void execution(struct cmdline *l);
+
 
 #endif

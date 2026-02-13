@@ -13,8 +13,6 @@ int main()
 {
 	while (1) {
 		struct cmdline *l;
-		int i;
-		//int j;
 		printf("shell> ");
 		l = readcmd();
 
@@ -33,20 +31,8 @@ int main()
 		if (l->in) printf("in: %s\n", l->in);
 		if (l->out) printf("out: %s\n", l->out);
 
-		/* Display each command of the pipe */
-		for (i=0; l->seq[i]!=0; i++) {
-			char **cmd = l->seq[i];
-			printf("seq[%d]: ", i);
-			if (strcmp(cmd[0],"quit") == 0){
-					quit();
-			}
-			commadansimple(l->seq,i);
-			// for (j=0; cmd[j]!=0; j++) {
-			// 	printf("%s ", cmd[j]);
-			// }
-			printf("\n");
-		}
-
+		execution(l);
+		
 	}
 
 }
