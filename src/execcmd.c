@@ -1,11 +1,12 @@
 #include "execcmd.h"
 
+// void quit_handler(){
 
+// }
 void quit(){
-    
     pid_t pid = getpid();
     Kill(pid,SIGQUIT);
-    
+    //Signal(SIGQUIT, quit_handler);
 }   
 
 
@@ -20,12 +21,17 @@ void commadansimple(char ***seq,int index_seq){
         }
     }
     if (exists){
+        pid_t pid = Fork();
+        if (pid == 0){
         execvp(cmd[0],cmd);
         perror("exec failed");
         exit(EXIT_FAILURE);
+        }
+
     }
-    
 }
+
+
 
 
 // int execution(struct cmdline *l){  

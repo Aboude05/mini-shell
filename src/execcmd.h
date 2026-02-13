@@ -9,17 +9,7 @@
 
 
 void quit();
-<<<<<<< HEAD
 
 void commadansimple(char ***seq,int index_seq);
-=======
-int simple_cmn(char ** cmd, ){
-    Fork();
-    if(fils){
-        execv
-    }
-}
-
->>>>>>> 7067fe5 (Changes)
 
 #endif
