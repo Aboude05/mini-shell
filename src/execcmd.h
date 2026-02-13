@@ -6,11 +6,16 @@
 #include "csapp.h"
 #include <string.h>
 #include <stdbool.h>
+#include <fcntl.h>
+#include <errno.h>
+
 
 
 void quit();
 
-void commadansimple(struct cmdline *l,int index_seq);
+void redirections(struct cmdline *l);
+
+void simplecmd(struct cmdline *l,int index_seq);
 
 void execution(struct cmdline *l);
 

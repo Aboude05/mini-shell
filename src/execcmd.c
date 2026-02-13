@@ -1,32 +1,37 @@
 #include "execcmd.h"
 
-// void quit_handler(){
 
-// }
 void quit(){
     pid_t pid = getpid();
     Kill(pid,SIGQUIT);
-    //Signal(SIGQUIT, quit_handler);
 }   
 
 
 void redirections(struct cmdline *l){
     if (l->in != NULL) {
-        int fd_in = open(l->in, O_RDONLY);
-        dup2(fd_in, 0);
-        close(fd_in);
+        int fd_in = open(l->in, O_RDONLY,0); 
+        if (fd_in < 0) { // cet verification est probablement unitile pour Open de csapp, seulement pour open, car si fd_in < 0 le Open va directement sprtir avec unix error
+            fprintf(stderr, "%s: %s\n", l->in, strerror(errno));
+            exit(EXIT_FAILURE);
+        }
+        Dup2(fd_in, STDIN_FILENO);
+        Close(fd_in);
     }
     if (l->out != NULL) {
-        int fd_out = open(l->out, O_WRONLY | O_CREAT);
-        dup2(fd_out, 1);
-        close(fd_out);
+        int fd_out = open(l->out, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd_out < 0) {
+            fprintf(stderr, "%s: %s\n", l->out, strerror(errno));
+            exit(EXIT_FAILURE);
+        }
+        Dup2(fd_out, STDOUT_FILENO);
+        Close(fd_out);
     }
 
 }
 
-void commadansimple(struct cmdline *l,int index_seq){
+void simplecmd(struct cmdline *l,int index_seq){
     char ***seq = l->seq;
-    char *commands[] = {"ls", "cat", "grep", "clear", "fg", "bg", NULL};
+    char *commands[] = {"ls", "cat", "grep", "clear", NULL};
     bool exists = false;
     char **cmd = seq[index_seq];
     for (int i = 0; commands[i]!= NULL; i++){
@@ -39,14 +44,15 @@ void commadansimple(struct cmdline *l,int index_seq){
     if ((exists) && pid == 0){
         redirections(l);
         execvp(cmd[0],cmd);
-        perror("exec failed");
+        fprintf(stderr, "%s: %s\n", cmd[0], strerror(errno));
         exit(EXIT_FAILURE);
     }
     else if( pid > 0){
         wait(NULL); //pere waiting 
     }
     else{
-        printf("\ncommande introuvable: %s",cmd[0]);
+        fprintf(stderr,"%s: commande not found\n",cmd[0]);
+        quit();
     }
 }
 
@@ -59,7 +65,7 @@ void execution(struct cmdline *l){
         if (strcmp(cmd[0],"quit") == 0){
             quit();
         }
-        commadansimple(l,i);
+        simplecmd(l,i);
     }
 }
 
