@@ -58,32 +58,39 @@ void simplecmd(struct cmdline *l,int index_seq){
 
 
 void two_pipes(struct cmdline *l){
+  pid_t pid1, pid2;
     int fd[2];
-    char ***seq = l->seq;
-    char **cmd1 = seq[0];
-    char **cmd2 = seq[1];
-    
     pipe(fd);
-    pid_t pid1 = Fork();
+    char **cmd1 = l->seq[0];
+    char **cmd2 = l->seq[1];
+    pid1 = Fork();
     if (pid1 == 0) {
+        if (l->in != NULL) {
+            int fd_in = open(l->in, O_RDONLY);
+            dup2(fd_in, 0);
+            close(fd_in);
+        }
         Close(fd[0]);
-        Dup2(fd[1], STDOUT_FILENO); 
-        Close(fd[1]);  
-        execvp(cmd1[0], cmd1);
+        dup2(fd[1], STDOUT_FILENO);
+        execvp(cmd1[0],cmd1);
     }
-
-    pid_t pid2 = Fork();
+    pid2 = Fork();
     if (pid2 == 0) {
+        if (l->out != NULL) {
+            int fd_out = open(l->out, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+            dup2(fd_out, 1);
+            close(fd_out);
+        }
         Close(fd[1]);
-        Dup2(fd[0], STDIN_FILENO);  
-        Close(fd[0]);
-        execvp(cmd2[0], cmd2);
+        dup2(fd[0], STDIN_FILENO);
+        execvp(cmd2[0],cmd2);
     }
-
-    Close(fd[0]);
-    Close(fd[1]);
-    waitpid(pid1, NULL, 0);
-    waitpid(pid2, NULL, 0);
+    else {
+        Close(fd[1]);
+        Close(fd[0]);
+        wait(NULL);
+        wait(NULL);
+    }
 
 }
 
@@ -145,7 +152,10 @@ void multiple_pipes(struct cmdline *l, int n){
     if (prev_fd != -1) {
         Close(prev_fd);
     }
+   for (int i = 0; i < n; i++){
     wait(NULL);
+   }
+
 
 }
 
