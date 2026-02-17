@@ -1,1 +1,1 @@
-grep readcmd < ok.txt > pipo.txt
+ls -l | grep Makefile

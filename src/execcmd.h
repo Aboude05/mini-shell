@@ -9,6 +9,8 @@
 #include <fcntl.h>
 #include <errno.h>
 
+#define BUFSIZE 100
+
 
 
 void quit();
@@ -16,6 +18,8 @@ void quit();
 void redirections(struct cmdline *l);
 
 void simplecmd(struct cmdline *l,int index_seq);
+
+void two_pipes(struct cmdline *l);
 
 void execution(struct cmdline *l);
 

@@ -9,7 +9,7 @@ void quit(){
 
 void redirections(struct cmdline *l){
     if (l->in != NULL) {
-        int fd_in = open(l->in, O_RDONLY,0); 
+        int fd_in = open(l->in, O_RDONLY); 
         if (fd_in < 0) { // cet verification est probablement unitile pour Open de csapp, seulement pour open, car si fd_in < 0 le Open va directement sprtir avec unix error
             fprintf(stderr, "%s: %s\n", l->in, strerror(errno));
             exit(EXIT_FAILURE);
@@ -57,15 +57,62 @@ void simplecmd(struct cmdline *l,int index_seq){
 }
 
 
+void two_pipes(struct cmdline *l){
+    int fd[2];
+    char ***seq = l->seq;
+    char **cmd1 = seq[0];
+    char **cmd2 = seq[1];
+    
+    pipe(fd);
+    pid_t pid1 = Fork();
+    if (pid1 == 0) {
+        Close(fd[0]);
+        Dup2(fd[1], STDOUT_FILENO); 
+        Close(fd[1]);  
+        execvp(cmd1[0], cmd1);
+    }
+
+    pid_t pid2 = Fork();
+    if (pid2 == 0) {
+        Close(fd[1]);
+        Dup2(fd[0], STDIN_FILENO);  
+        Close(fd[0]);
+        execvp(cmd2[0], cmd2);
+    }
+
+    Close(fd[0]);
+    Close(fd[1]);
+    waitpid(pid1, NULL, 0);
+    waitpid(pid2, NULL, 0);
+
+}
+
+
+// void execution(struct cmdline *l){
+//     char ***seq = l->seq;
+//     for (int i = 0; seq[i]!=0; i++){
+//         char **cmd = l->seq[i];
+//         if (strcmp(cmd[0],"quit") == 0){
+//             quit();
+//         }
+//         simplecmd(l,i);
+//     }
+// }
 
 void execution(struct cmdline *l){
     char ***seq = l->seq;
-    for (int i = 0; seq[i]!=0; i++){
-        char **cmd = l->seq[i];
-        if (strcmp(cmd[0],"quit") == 0){
-            quit();
-        }
-        simplecmd(l,i);
+    int count = 0;
+    while (seq[count]!=0){
+        count++;
+    }
+    if (count == 1) {
+        simplecmd(l, 0);
+    }
+    else if (count == 2) {
+        two_pipes(l);
+    }
+    else {
+        printf("pas encore implemented\n");
     }
 }
 
