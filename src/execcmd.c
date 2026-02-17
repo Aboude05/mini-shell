@@ -87,6 +87,68 @@ void two_pipes(struct cmdline *l){
 
 }
 
+void multiple_pipes(struct cmdline *l, int n){
+    //we have one fork/commande, so per seq[something] 
+    //sup n = long(seq)
+    //each process between seq[1] and seq[n-1] so except first and last (because they only have in or out)
+    //will have both in and out
+    int fd[2];
+    char ***seq = l->seq;
+    char **cmd1 = seq[0];
+    char **cmd_last = seq[n-1];
+    char **cmd_mid;
+    int prev_fd = -1;
+    //we already have that n>2 (other cases handled) 
+    //we realistaccly need n-1 pipes, y3ni in the loop, we need to remove one then continue 
+    //first pipe (only stdout):
+    pipe(fd);
+    pid_t pid1 = Fork();
+    if (pid1 == 0) {
+        Close(fd[0]);
+        Dup2(fd[1], STDOUT_FILENO); 
+        Close(fd[1]);  
+        execvp(cmd1[0], cmd1);
+    }
+    Close(fd[1]);
+    prev_fd = fd[0];
+
+    //between them, in and out: 
+    for (int i = 1; i<n-1; i++){
+        pipe(fd);
+        pid_t pid_mid = Fork();
+        if (pid_mid == 0) {
+            cmd_mid = seq[i];
+            Dup2(prev_fd, STDIN_FILENO);  
+            Dup2(fd[1], STDOUT_FILENO); 
+            if (prev_fd != -1){
+                Close(prev_fd);
+            } 
+            Close(fd[0]);
+            Close(fd[1]);
+            execvp(cmd_mid[0], cmd_mid);
+        }
+        if (prev_fd != -1) {
+            Close(prev_fd);
+        }
+        Close(fd[1]);
+        prev_fd = fd[0];
+    }
+
+    //last pipe: 
+    pid_t pid_last = Fork();
+    if (pid_last == 0) {
+        Dup2(prev_fd, STDIN_FILENO);  
+        Close(prev_fd);
+        execvp(cmd_last[0], cmd_last);
+    }
+
+    if (prev_fd != -1) {
+        Close(prev_fd);
+    }
+    wait(NULL);
+
+}
+
 
 // void execution(struct cmdline *l){
 //     char ***seq = l->seq;
@@ -105,6 +167,9 @@ void execution(struct cmdline *l){
     while (seq[count]!=0){
         count++;
     }
+    if (strcmp(seq[0][0],"quit") == 0){
+        quit();
+    }
     if (count == 1) {
         simplecmd(l, 0);
     }
@@ -112,7 +177,7 @@ void execution(struct cmdline *l){
         two_pipes(l);
     }
     else {
-        printf("pas encore implemented\n");
+        multiple_pipes(l,count);
     }
 }
 
