@@ -15,6 +15,8 @@
 
 void quit();
 
+void sigchild_handler(int sig);
+
 void redirections(struct cmdline *l);
 
 void simplecmd(struct cmdline *l,int index_seq);

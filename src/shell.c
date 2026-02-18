@@ -11,6 +11,7 @@
 
 int main()
 {
+	Signal(SIGCHLD, sigchild_handler);
 	while (1) {
 		struct cmdline *l;
 		printf("shell> ");

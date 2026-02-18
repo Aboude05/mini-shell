@@ -6,6 +6,17 @@ void quit(){
     Kill(pid,SIGQUIT);
 }   
 
+void sigchild_handler(int sig){
+    pid_t pid;
+    int status;
+    int saved_errno = errno;
+    while ((pid = waitpid(-1, &status, WNOHANG)) > 0){
+        //printf("Caught child\n");
+    }
+    errno = saved_errno;
+}
+
+
 
 void redirections(struct cmdline *l){
     if (l->in != NULL) {
@@ -31,7 +42,7 @@ void redirections(struct cmdline *l){
 
 void simplecmd(struct cmdline *l,int index_seq){
     char ***seq = l->seq;
-    char *commands[] = {"ls", "cat", "grep", "clear", NULL};
+    char *commands[] = {"ls", "cat", "grep", "clear", "ps", "echo","sleep", NULL};
     bool exists = false;
     char **cmd = seq[index_seq];
     for (int i = 0; commands[i]!= NULL; i++){
@@ -48,7 +59,9 @@ void simplecmd(struct cmdline *l,int index_seq){
         exit(EXIT_FAILURE);
     }
     else if( pid > 0){
-        wait(NULL); //pere waiting 
+        if (!l->background){
+            wait(NULL);
+        }
     }
     else{
         fprintf(stderr,"%s: commande not found\n",cmd[0]);
@@ -88,8 +101,10 @@ void two_pipes(struct cmdline *l){
     else {
         Close(fd[1]);
         Close(fd[0]);
+        if (!l->background){
         wait(NULL);
         wait(NULL);
+    }
     }
 
 }
@@ -152,10 +167,13 @@ void multiple_pipes(struct cmdline *l, int n){
     if (prev_fd != -1) {
         Close(prev_fd);
     }
-   for (int i = 0; i < n; i++){
-    wait(NULL);
-   }
-
+   
+//    for (int i = 0; i < n; i++){
+//     wait(NULL);
+//    }
+    if (!l->background){
+        while (wait(NULL)>0){}
+    }
 
 }
 
