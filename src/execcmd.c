@@ -10,8 +10,8 @@ void sigchild_handler(int sig){
     pid_t pid;
     int status;
     int saved_errno = errno;
-    while ((pid = waitpid(-1, &status, WNOHANG)) > 0){
-        //printf("Caught child\n");
+    while ((pid = waitpid(-1, &status, WNOHANG | WUNTRACED)) > 0){
+        //printf("\nCaught child\n");
     }
     errno = saved_errno;
 }
