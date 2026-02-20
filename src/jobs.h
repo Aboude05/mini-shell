@@ -5,9 +5,11 @@
 
 #define MAXJOBS 10
 
+
 typedef enum {
     JOB_UNUSED = 0,
-    JOB_RUNNING,
+    JOB_FOREGROUND,
+    JOB_BACKGROUND,
     JOB_STOPPED,
     JOB_DONE
 } job_status_t;
@@ -21,14 +23,21 @@ typedef struct {
 
 typedef job_t job_tableau[MAXJOBS];
 
+extern job_tableau tableau_global;
+
+
 int premier_case_libre(job_tableau tableau);
 
-int numero_fg(job_t job);
+int numero_fg(job_tableau tableau);
 
 void ajouter_job(job_tableau tableau, job_t job_a_ajouter);
 
 void supprimer_job(job_tableau tableau, job_t job_a_supprimer);
 
 void init_tableau(job_tableau tableau);
+
+int generate_new_id(job_tableau tableau);
+
+job_t* find_job_by_pid(job_tableau tableau, pid_t pid);
 
 #endif

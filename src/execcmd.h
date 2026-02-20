@@ -8,10 +8,11 @@
 #include <stdbool.h>
 #include <fcntl.h>
 #include <errno.h>
+#include "jobs.h"
 
 #define BUFSIZE 100
 
-
+job_tableau tableau_global;
 
 void quit();
 
@@ -19,9 +20,9 @@ void sigchild_handler(int sig);
 
 void redirections(struct cmdline *l);
 
-void simplecmd(struct cmdline *l,int index_seq);
+pid_t simplecmd(struct cmdline *l,int index_seq);
 
-void two_pipes(struct cmdline *l);
+pid_t two_pipes(struct cmdline *l);
 
 void execution(struct cmdline *l);
 

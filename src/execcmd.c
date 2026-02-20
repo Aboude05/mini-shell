@@ -1,17 +1,34 @@
 #include "execcmd.h"
 
+job_tableau tableau_global;
+
+
 
 void quit(){
     pid_t pid = getpid();
     Kill(pid,SIGQUIT);
 }   
 
+//change: added the signal handling like they asked, now all handling happens here and not in each function like before, so we remove all the wait(NULL) etc
 void sigchild_handler(int sig){
     pid_t pid;
     int status;
     int saved_errno = errno;
     while ((pid = waitpid(-1, &status, WNOHANG | WUNTRACED)) > 0){
         //printf("\nCaught child\n");
+        //added for jobs 
+        job_t *job = find_job_by_pid(tableau_global, pid);
+
+        if (job == NULL){
+            continue;
+        }
+
+        if (WIFSTOPPED(status)) { //SIGSTP/SIGSTOP
+            job->status = JOB_STOPPED;
+        }
+        else if (WIFEXITED(status) || WIFSIGNALED(status)) { //exit ou terminer  
+            supprimer_job(tableau_global, *job);
+        }
     }
     errno = saved_errno;
 }
@@ -40,7 +57,7 @@ void redirections(struct cmdline *l){
 
 }
 
-void simplecmd(struct cmdline *l,int index_seq){
+pid_t simplecmd(struct cmdline *l,int index_seq){
     char ***seq = l->seq;
     char *commands[] = {"ls", "cat", "grep", "clear", "ps", "echo","sleep", NULL};
     bool exists = false;
@@ -59,18 +76,19 @@ void simplecmd(struct cmdline *l,int index_seq){
         exit(EXIT_FAILURE);
     }
     else if( pid > 0){
-        if (!l->background){
-            wait(NULL);
-        }
+        // if (!l->background){
+        //     wait(NULL);
+        // }
     }
     else{
         fprintf(stderr,"%s: commande not found\n",cmd[0]);
         quit();
     }
+    return pid;
 }
 
 
-void two_pipes(struct cmdline *l){
+pid_t two_pipes(struct cmdline *l){
   pid_t pid1, pid2;
     int fd[2];
     pipe(fd);
@@ -101,15 +119,16 @@ void two_pipes(struct cmdline *l){
     else {
         Close(fd[1]);
         Close(fd[0]);
-        if (!l->background){
-        wait(NULL);
-        wait(NULL);
+    //     if (!l->background){
+    //     wait(NULL);
+    //     wait(NULL);
+    // }
     }
-    }
+    return pid1; // The first process in pipeline becomes process group leader -> so pid1
 
 }
 
-void multiple_pipes(struct cmdline *l, int n){
+pid_t multiple_pipes(struct cmdline *l, int n){
     //we have one fork/commande, so per seq[something] 
     //sup n = long(seq)
     //each process between seq[1] and seq[n-1] so except first and last (because they only have in or out)
@@ -167,27 +186,67 @@ void multiple_pipes(struct cmdline *l, int n){
     if (prev_fd != -1) {
         Close(prev_fd);
     }
-   
-//    for (int i = 0; i < n; i++){
-//     wait(NULL);
-//    }
-    if (!l->background){
-        while (wait(NULL)>0){}
-    }
+    return pid1;
+
+    // if (!l->background){
+    //     while (wait(NULL)>0){}
+    // }
 
 }
 
+void afficher_jobs(job_tableau tableau)
+{
+    for (int i = 0; i < MAXJOBS; i++) {
+        if (tableau[i].status != JOB_UNUSED) {
+            printf("[%d] (%d) ", tableau[i].id, tableau[i].pid);
 
-// void execution(struct cmdline *l){
-//     char ***seq = l->seq;
-//     for (int i = 0; seq[i]!=0; i++){
-//         char **cmd = l->seq[i];
-//         if (strcmp(cmd[0],"quit") == 0){
-//             quit();
-//         }
-//         simplecmd(l,i);
-//     }
-// }
+            if (tableau[i].status == JOB_BACKGROUND)
+                printf("Running ");
+            else if (tableau[i].status == JOB_STOPPED)
+                printf("Stopped ");
+
+            printf("\n");
+        }
+    }
+}
+
+void fg(char **cmd){
+    int id;
+    if (cmd[1] == NULL) {
+        printf("fg: job id required\n");
+        return;
+    }
+    id = atoi(cmd[1]);
+    for (int i = 0; i < MAXJOBS; i++) {
+        if (tableau_global[i].id == id && tableau_global[i].status != JOB_UNUSED){
+            tableau_global[i].status = JOB_FOREGROUND;
+            Kill(tableau_global[i].pid, SIGCONT);
+            while (numero_fg(tableau_global) != -1)
+                sleep(1);
+
+            return;
+        }
+    }
+    printf("fg: job not found\n");
+}
+
+void bg(char **cmd){
+    int id;
+    if (cmd[1] == NULL) {
+        printf("bg: job id required\n");
+        return;
+    }
+    id = atoi(cmd[1]);
+    for (int i = 0; i < MAXJOBS; i++) {
+        if (tableau_global[i].id == id && tableau_global[i].status == JOB_STOPPED){
+            tableau_global[i].status = JOB_BACKGROUND;
+            Kill(tableau_global[i].pid, SIGCONT);
+            return;
+        }
+    }
+    printf("bg: job not found or not stopped\n");
+}
+
 
 void execution(struct cmdline *l){
     char ***seq = l->seq;
@@ -198,14 +257,51 @@ void execution(struct cmdline *l){
     if (strcmp(seq[0][0],"quit") == 0){
         quit();
     }
+
+    if (strcmp(seq[0][0], "jobs") == 0) {
+        afficher_jobs(tableau_global);
+        return;
+    }
+
+    if (strcmp(seq[0][0], "fg") == 0) {
+        fg(seq[0]);
+        return;
+    }
+
+    if (strcmp(seq[0][0], "bg") == 0) {
+        bg(seq[0]);
+        return;
+    }
+
+    // change: added pid to each, so when we manage the jobs we manage them by pid (attention les pipes même si plusieur ont toujours un seul job)
+    pid_t pid;
     if (count == 1) {
-        simplecmd(l, 0);
+        pid = simplecmd(l, 0);
     }
     else if (count == 2) {
-        two_pipes(l);
+        pid = two_pipes(l);
     }
     else {
-        multiple_pipes(l,count);
+        pid = multiple_pipes(l,count);
+    }
+
+     // now we have the PID of the job leader
+
+    job_t job;
+    job.pid = pid;
+    job.id = generate_new_id(tableau_global);
+    job.l = l;
+
+    if (l->background) {
+        job.status = JOB_BACKGROUND;
+        ajouter_job(tableau_global, job);
+    }
+    else {
+        job.status = JOB_FOREGROUND;
+        ajouter_job(tableau_global, job);
+        while (numero_fg(tableau_global) != -1){ 
+            sleep(1);
+        }
     }
 }
 

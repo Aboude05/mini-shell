@@ -12,6 +12,7 @@
 int main()
 {
 	Signal(SIGCHLD, sigchild_handler);
+	init_tableau(tableau_global);
 	while (1) {
 		struct cmdline *l;
 		printf("shell> ");
