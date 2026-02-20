@@ -1,0 +1,34 @@
+#include "csapp.h"
+#include "readcmd.h"
+#ifndef JOBS_H
+#define JOBS_H
+
+#define MAXJOBS 10
+
+typedef enum {
+    JOB_UNUSED = 0,
+    JOB_RUNNING,
+    JOB_STOPPED,
+    JOB_DONE
+} job_status_t;
+
+typedef struct {
+    int id;                 
+    pid_t pid;               
+    job_status_t status;    // 0 unused, 1 used? but we need more than two cases? enumartion   
+    struct cmdline *l;      
+} job_t;
+
+typedef job_t job_tableau[MAXJOBS];
+
+int premier_case_libre(job_tableau tableau);
+
+int numero_fg(job_t job);
+
+void ajouter_job(job_tableau tableau, job_t job_a_ajouter);
+
+void supprimer_job(job_tableau tableau, job_t job_a_supprimer);
+
+void init_tableau(job_tableau tableau);
+
+#endif
