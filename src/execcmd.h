@@ -12,8 +12,6 @@
 
 #define BUFSIZE 100
 
-job_tableau tableau_global;
-
 void quit();
 
 void sigchild_handler(int sig);
