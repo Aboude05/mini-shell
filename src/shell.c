@@ -33,6 +33,9 @@ int main()
 		if (l->in) printf("in: %s\n", l->in);
 		if (l->out) printf("out: %s\n", l->out);
 
+		if (!l->seq || !l->seq[0]){
+			continue;
+		}
 		execution(l);
 		
 	}
