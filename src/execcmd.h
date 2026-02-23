@@ -22,6 +22,8 @@ pid_t simplecmd(struct cmdline *l,int index_seq);
 
 pid_t two_pipes(struct cmdline *l);
 
+void print_command(struct cmdline *l);
+
 void execution(struct cmdline *l);
 
 

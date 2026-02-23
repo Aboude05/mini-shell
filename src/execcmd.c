@@ -27,6 +27,12 @@ void sigchild_handler(int sig){
             job->status = JOB_STOPPED;
         }
         else if (WIFEXITED(status) || WIFSIGNALED(status)) { //exit ou terminer  
+            if (job->status == JOB_BACKGROUND) {
+                printf("\n[%d]  + done       ", job->id);
+                print_command(job->l);
+                printf("\n");
+            }
+
             supprimer_job(tableau_global, *job);
         }
     }
@@ -194,36 +200,63 @@ pid_t multiple_pipes(struct cmdline *l, int n){
 
 }
 
-void afficher_jobs(job_tableau tableau)
-{
+void print_command(struct cmdline *l){
+    if (!l || !l->seq) return;
+
+    for (int i = 0; l->seq[i] != NULL; i++) {
+        for (int j = 0; l->seq[i][j] != NULL; j++) {
+            printf("%s ", l->seq[i][j]);
+        }
+        if (l->seq[i + 1] != NULL)
+            printf("| ");
+    }
+}
+
+void afficher_jobs(job_tableau tableau){
     for (int i = 0; i < MAXJOBS; i++) {
-        if (tableau[i].status != JOB_UNUSED) {
-            printf("[%d] (%d) ", tableau[i].id, tableau[i].pid);
 
-            if (tableau[i].status == JOB_BACKGROUND)
-                printf("Running ");
-            else if (tableau[i].status == JOB_STOPPED)
-                printf("Stopped ");
+        if (tableau[i].status == JOB_BACKGROUND ||
+            tableau[i].status == JOB_STOPPED) {
 
+            job_t *job = &tableau[i];
+
+            printf("[%d]  ", job->id);
+
+            if (job->status == JOB_BACKGROUND)
+                printf(" +  running    ");
+            else if (job->status == JOB_STOPPED)
+                printf(" +  stopped    ");
+
+            print_command(job->l);
             printf("\n");
         }
     }
 }
-
 void fg(char **cmd){
-    int id;
     if (cmd[1] == NULL) {
         printf("fg: job id required\n");
         return;
     }
-    id = atoi(cmd[1]);
+
+    int id;
+
+    if (cmd[1][0] == '%'){
+        id = atoi(cmd[1] + 1);
+    }
+    else{
+        id = atoi(cmd[1]);
+    }
     for (int i = 0; i < MAXJOBS; i++) {
-        if (tableau_global[i].id == id && tableau_global[i].status != JOB_UNUSED){
-            tableau_global[i].status = JOB_FOREGROUND;
-            Kill(tableau_global[i].pid, SIGCONT);
+        if (tableau_global[i].id == id &&
+            tableau_global[i].status != JOB_UNUSED) {
+            job_t *job = &tableau_global[i];
+            job->status = JOB_FOREGROUND;
+            printf("[%d]  +  running    ", job->id);
+            print_command(job->l);
+            printf("\n");
+            Kill(job->pid, SIGCONT);
             while (numero_fg(tableau_global) != -1)
                 sleep(1);
-
             return;
         }
     }
@@ -231,19 +264,30 @@ void fg(char **cmd){
 }
 
 void bg(char **cmd){
-    int id;
     if (cmd[1] == NULL) {
         printf("bg: job id required\n");
         return;
     }
-    id = atoi(cmd[1]);
+    int id;
+    if (cmd[1][0] == '%'){ 
+        id = atoi(cmd[1] + 1);
+    }
+    else{
+        id = atoi(cmd[1]);
+    }
     for (int i = 0; i < MAXJOBS; i++) {
-        if (tableau_global[i].id == id && tableau_global[i].status == JOB_STOPPED){
-            tableau_global[i].status = JOB_BACKGROUND;
-            Kill(tableau_global[i].pid, SIGCONT);
+        if (tableau_global[i].id == id &&
+            tableau_global[i].status == JOB_STOPPED) {
+            job_t *job = &tableau_global[i];
+            job->status = JOB_BACKGROUND;
+            printf("[%d]  +  resumed    ", job->id);
+            print_command(job->l);
+            printf("\n");
+            Kill(job->pid, SIGCONT);
             return;
         }
     }
+
     printf("bg: job not found or not stopped\n");
 }
 
@@ -295,6 +339,7 @@ void execution(struct cmdline *l){
     if (l->background) {
         job.status = JOB_BACKGROUND;
         ajouter_job(tableau_global, job);
+        printf("[%d] %d\n", job.id, job.pid);
     }
     else {
         job.status = JOB_FOREGROUND;
