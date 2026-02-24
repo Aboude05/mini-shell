@@ -16,6 +16,7 @@ void sigchild_handler(int sig){
     int saved_errno = errno;
     while ((pid = waitpid(-1, &status, WNOHANG | WUNTRACED)) > 0){
         //printf("\nCaught child\n");
+
         //added for jobs 
         job_t *job = find_job_by_pid(tableau_global, pid);
 
@@ -28,7 +29,7 @@ void sigchild_handler(int sig){
         }
         else if (WIFEXITED(status) || WIFSIGNALED(status)) { //exit ou terminer  
             if (job->status == JOB_BACKGROUND) {
-                printf("\n[%d]  + done       ", job->id);
+                printf("\n[%d]  + done       !", job->id);
                 print_command(job->l);
                 printf("\n");
             }
@@ -39,6 +40,24 @@ void sigchild_handler(int sig){
     errno = saved_errno;
 }
 
+void sigint_handler(int sig){
+    for (int i = 0; i<MAXJOBS;i++){
+        if (tableau_global[i].status == JOB_FOREGROUND){
+            Kill(-tableau_global[i].pid,SIGINT);
+            break;
+        }
+    }
+}
+
+void sigtstp_handler(int sig){
+    for (int i = 0; i<MAXJOBS;i++){
+        if (tableau_global[i].status == JOB_FOREGROUND){
+            Kill(-tableau_global[i].pid,SIGTSTP);
+            printf("\n");
+            break;
+        }
+    }
+}
 
 
 void redirections(struct cmdline *l){
@@ -77,6 +96,7 @@ pid_t simplecmd(struct cmdline *l,int index_seq){
     pid_t pid = Fork();
     if ((exists) && pid == 0){
         redirections(l);
+        setpgid(0, 0); // // child becomes group leader 
         execvp(cmd[0],cmd);
         fprintf(stderr, "%s: %s\n", cmd[0], strerror(errno));
         exit(EXIT_FAILURE);
@@ -109,6 +129,7 @@ pid_t two_pipes(struct cmdline *l){
         }
         Close(fd[0]);
         dup2(fd[1], STDOUT_FILENO);
+        setpgid(0, 0); // leader 
         execvp(cmd1[0],cmd1);
     }
     pid2 = Fork();
@@ -120,33 +141,25 @@ pid_t two_pipes(struct cmdline *l){
         }
         Close(fd[1]);
         dup2(fd[0], STDIN_FILENO);
+        setpgid(0, pid1); // joindre leader group
         execvp(cmd2[0],cmd2);
     }
     else {
         Close(fd[1]);
         Close(fd[0]);
-    //     if (!l->background){
-    //     wait(NULL);
-    //     wait(NULL);
-    // }
     }
     return pid1; // The first process in pipeline becomes process group leader -> so pid1
 
 }
 
 pid_t multiple_pipes(struct cmdline *l, int n){
-    //we have one fork/commande, so per seq[something] 
-    //sup n = long(seq)
-    //each process between seq[1] and seq[n-1] so except first and last (because they only have in or out)
-    //will have both in and out
     int fd[2];
     char ***seq = l->seq;
     char **cmd1 = seq[0];
     char **cmd_last = seq[n-1];
     char **cmd_mid;
     int prev_fd = -1;
-    //we already have that n>2 (other cases handled) 
-    //we realistaccly need n-1 pipes, y3ni in the loop, we need to remove one then continue 
+
     //first pipe (only stdout):
     pipe(fd);
     pid_t pid1 = Fork();
@@ -154,6 +167,7 @@ pid_t multiple_pipes(struct cmdline *l, int n){
         Close(fd[0]);
         Dup2(fd[1], STDOUT_FILENO); 
         Close(fd[1]);  
+        setpgid(0, 0);   // leader
         execvp(cmd1[0], cmd1);
     }
     Close(fd[1]);
@@ -172,6 +186,7 @@ pid_t multiple_pipes(struct cmdline *l, int n){
             } 
             Close(fd[0]);
             Close(fd[1]);
+            setpgid(0, pid_mid); // joindre leader group
             execvp(cmd_mid[0], cmd_mid);
         }
         if (prev_fd != -1) {
@@ -186,6 +201,7 @@ pid_t multiple_pipes(struct cmdline *l, int n){
     if (pid_last == 0) {
         Dup2(prev_fd, STDIN_FILENO);  
         Close(prev_fd);
+        setpgid(0, pid_last); // joindre leader group
         execvp(cmd_last[0], cmd_last);
     }
 
@@ -193,11 +209,6 @@ pid_t multiple_pipes(struct cmdline *l, int n){
         Close(prev_fd);
     }
     return pid1;
-
-    // if (!l->background){
-    //     while (wait(NULL)>0){}
-    // }
-
 }
 
 void print_command(struct cmdline *l){

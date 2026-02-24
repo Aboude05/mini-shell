@@ -11,6 +11,8 @@
 
 int main()
 {
+	Signal(SIGINT, sigint_handler);
+	Signal(SIGTSTP, sigtstp_handler);
 	Signal(SIGCHLD, sigchild_handler);
 	init_tableau(tableau_global);
 	while (1) {

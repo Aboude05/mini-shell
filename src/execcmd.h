@@ -16,6 +16,10 @@ void quit();
 
 void sigchild_handler(int sig);
 
+void sigint_handler(int sig);
+
+void sigtstp_handler(int sig);
+
 void redirections(struct cmdline *l);
 
 pid_t simplecmd(struct cmdline *l,int index_seq);
