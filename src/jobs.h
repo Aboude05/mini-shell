@@ -40,4 +40,10 @@ int generate_new_id(job_tableau tableau);
 
 job_t* find_job_by_pid(job_tableau tableau, pid_t pid);
 
+void afficher_jobs(job_tableau tableau);
+
+void fg(char **cmd);
+
+void bg(char **cmd);
+
 #endif

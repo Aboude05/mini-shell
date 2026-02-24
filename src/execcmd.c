@@ -28,9 +28,11 @@ void sigchild_handler(int sig){
         }
         else if (WIFEXITED(status) || WIFSIGNALED(status)) { //exit ou terminer  
             if (job->status == JOB_BACKGROUND) {
-                printf("\n[%d]  + done       !", job->id);
+                printf("\n[%d]   done       !", job->id);
                 print_command(job->l);
                 printf("\n");
+                printf("shell> ");
+                fflush(stdout);
             }
 
             supprimer_job(tableau_global, *job);
@@ -43,6 +45,7 @@ void sigint_handler(int sig){
     for (int i = 0; i<MAXJOBS;i++){
         if (tableau_global[i].status == JOB_FOREGROUND){
             Kill(-tableau_global[i].pid,SIGINT);
+            printf("\n");
             break;
         }
     }
@@ -52,6 +55,10 @@ void sigtstp_handler(int sig){
     for (int i = 0; i<MAXJOBS;i++){
         if (tableau_global[i].status == JOB_FOREGROUND){
             Kill(-tableau_global[i].pid,SIGTSTP);
+            printf("\n");
+            job_t *job = &tableau_global[i];
+            printf("shell: suspended  ");
+            print_command(job->l);
             printf("\n");
             break;
         }
@@ -83,31 +90,18 @@ void redirections(struct cmdline *l){
 
 pid_t simplecmd(struct cmdline *l,int index_seq){
     char ***seq = l->seq;
-    char *commands[] = {"ls", "cat", "grep", "clear", "ps", "echo","sleep", NULL};
-    bool exists = false;
     char **cmd = seq[index_seq];
-    for (int i = 0; commands[i]!= NULL; i++){
-        if (strcmp(commands[i], cmd[0]) == 0){
-            exists = true;
-            break;
-        }
-    }
     pid_t pid = Fork();
-    if ((exists) && pid == 0){
+    if (pid == 0){
         redirections(l);
         setpgid(0, 0); // // child becomes group leader 
         execvp(cmd[0],cmd);
-        fprintf(stderr, "%s: %s\n", cmd[0], strerror(errno));
+        if (errno == ENOENT) {
+            fprintf(stderr, "%s: command not found\n", cmd[0]);
+        } else {
+            fprintf(stderr, "%s: %s\n", cmd[0], strerror(errno));
+        }
         exit(EXIT_FAILURE);
-    }
-    else if( pid > 0){
-        // if (!l->background){
-        //     wait(NULL);
-        // }
-    }
-    else{
-        fprintf(stderr,"%s: commande not found\n",cmd[0]);
-        quit();
     }
     return pid;
 }
@@ -222,84 +216,6 @@ void print_command(struct cmdline *l){
     }
 }
 
-void afficher_jobs(job_tableau tableau){
-    for (int i = 0; i < MAXJOBS; i++) {
-
-        if (tableau[i].status == JOB_BACKGROUND ||
-            tableau[i].status == JOB_STOPPED) {
-
-            job_t *job = &tableau[i];
-
-            printf("[%d]  ", job->id);
-
-            if (job->status == JOB_BACKGROUND)
-                printf(" +  running    ");
-            else if (job->status == JOB_STOPPED)
-                printf(" +  stopped    ");
-
-            print_command(job->l);
-            printf("\n");
-        }
-    }
-}
-void fg(char **cmd){
-    if (cmd[1] == NULL) {
-        printf("fg: job id required\n");
-        return;
-    }
-
-    int id;
-
-    if (cmd[1][0] == '%'){
-        id = atoi(cmd[1] + 1);
-    }
-    else{
-        id = atoi(cmd[1]);
-    }
-    for (int i = 0; i < MAXJOBS; i++) {
-        if (tableau_global[i].id == id &&
-            tableau_global[i].status != JOB_UNUSED) {
-            job_t *job = &tableau_global[i];
-            job->status = JOB_FOREGROUND;
-            printf("[%d]  +  running    ", job->id);
-            print_command(job->l);
-            printf("\n");
-            Kill(job->pid, SIGCONT);
-            while (numero_fg(tableau_global) != -1)
-                sleep(1);
-            return;
-        }
-    }
-    printf("fg: job not found\n");
-}
-
-void bg(char **cmd){
-    if (cmd[1] == NULL) {
-        printf("bg: job id required\n");
-        return;
-    }
-    int id;
-    if (cmd[1][0] == '%'){ 
-        id = atoi(cmd[1] + 1);
-    }
-    else{
-        id = atoi(cmd[1]);
-    }
-    for (int i = 0; i < MAXJOBS; i++) {
-        if (tableau_global[i].id == id &&
-            tableau_global[i].status == JOB_STOPPED) {
-            job_t *job = &tableau_global[i];
-            job->status = JOB_BACKGROUND;
-            printf("[%d]  +  resumed    ", job->id);
-            print_command(job->l);
-            printf("\n");
-            Kill(job->pid, SIGCONT);
-            return;
-        }
-    }
-
-    printf("bg: job not found or not stopped\n");
-}
 
 
 struct cmdline* copy_cmdline(struct cmdline *src){ // sert a faire un deep copy de la commande pour eviter le bug de faire print a la denriere commande listé
@@ -361,6 +277,20 @@ void execution(struct cmdline *l){
         return;
     }
 
+    if (strcmp(seq[0][0], "cd") == 0) {
+        char *path = seq[0][1];
+
+        if (path == NULL) {
+            path = getenv("HOME");   // cd with no args -> go home
+        }
+
+        if (chdir(path) < 0) {
+            fprintf(stderr, "%s: %s\n", path, strerror(errno));
+        }
+
+        return;
+    }
+
     pid_t pid;
     if (count == 1) {
         pid = simplecmd(l, 0);
@@ -372,7 +302,7 @@ void execution(struct cmdline *l){
         pid = multiple_pipes(l,count);
     }
 
-    // now we have the PID of the job leader
+    // maintenant on a le PID of the job leader
 
     job_t job;
     job.pid = pid;

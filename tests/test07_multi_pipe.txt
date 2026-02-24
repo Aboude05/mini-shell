@@ -1,0 +1,2 @@
+echo hello world | tr a-z A-Z | grep HELLO
+quit

@@ -77,3 +77,85 @@ job_t* find_job_by_pid(job_tableau tableau, pid_t pid){
     return NULL;
 }
 
+
+void afficher_jobs(job_tableau tableau){
+    for (int i = 0; i < MAXJOBS; i++) {
+
+        if (tableau[i].status == JOB_BACKGROUND ||
+            tableau[i].status == JOB_STOPPED) {
+
+            job_t *job = &tableau[i];
+
+            printf("[%d]  ", job->id);
+
+            if (job->status == JOB_BACKGROUND){
+                printf("   running    ");
+            }
+               
+            else if (job->status == JOB_STOPPED){
+                printf("   stopped    ");
+            }
+                
+            print_command(job->l);
+            printf("\n");
+        }
+    }
+}
+void fg(char **cmd){
+    if (cmd[1] == NULL) {
+        printf("fg: job id required\n");
+        return;
+    }
+
+    int id;
+
+    if (cmd[1][0] == '%'){
+        id = atoi(cmd[1] + 1);
+    }
+    else{
+        id = atoi(cmd[1]);
+    }
+    for (int i = 0; i < MAXJOBS; i++) {
+        if (tableau_global[i].id == id &&
+            tableau_global[i].status != JOB_UNUSED) {
+            job_t *job = &tableau_global[i];
+            job->status = JOB_FOREGROUND;
+            printf("[%d]    running    ", job->id);
+            print_command(job->l);
+            printf("\n");
+            Kill(job->pid, SIGCONT);
+            while (numero_fg(tableau_global) != -1)
+                sleep(1);
+            return;
+        }
+    }
+    printf("fg: job not found\n");
+}
+
+void bg(char **cmd){
+    if (cmd[1] == NULL) {
+        printf("bg: job id required\n");
+        return;
+    }
+    int id;
+    if (cmd[1][0] == '%'){ 
+        id = atoi(cmd[1] + 1);
+    }
+    else{
+        id = atoi(cmd[1]);
+    }
+    for (int i = 0; i < MAXJOBS; i++) {
+        if (tableau_global[i].id == id &&
+            tableau_global[i].status == JOB_STOPPED) {
+            job_t *job = &tableau_global[i];
+            job->status = JOB_BACKGROUND;
+            printf("[%d]    resumed    ", job->id);
+            print_command(job->l);
+            printf("\n");
+            Kill(job->pid, SIGCONT);
+            return;
+        }
+    }
+
+    printf("bg: job not found or not stopped\n");
+}

@@ -28,6 +28,8 @@ pid_t two_pipes(struct cmdline *l);
 
 void print_command(struct cmdline *l);
 
+struct cmdline* copy_cmdline(struct cmdline *src);
+
 void execution(struct cmdline *l);
 
 
