@@ -9,7 +9,6 @@ void quit(){
     Kill(pid,SIGQUIT);
 }   
 
-//change: added the signal handling like they asked, now all handling happens here and not in each function like before, so we remove all the wait(NULL) etc
 void sigchild_handler(int sig){
     pid_t pid;
     int status;
@@ -303,6 +302,40 @@ void bg(char **cmd){
 }
 
 
+struct cmdline* copy_cmdline(struct cmdline *src){ // sert a faire un deep copy de la commande pour eviter le bug de faire print a la denriere commande listé
+    if (!src) return NULL;
+
+    struct cmdline *new = malloc(sizeof(struct cmdline));
+    
+    if (src->in) {new->in = strdup(src->in);}
+    else {new->in = NULL;}
+
+    if (src->out) {new->out = strdup(src->out);}
+    else {new->out = NULL;}
+    
+    new->background = src->background;
+    new->err = NULL;
+
+    int seq_count = 0;
+    while (src->seq[seq_count] != NULL) seq_count++;
+
+    new->seq = malloc((seq_count + 1) * sizeof(char**));
+
+    for (int i = 0; i < seq_count; i++) {
+        int arg_count = 0;
+        while (src->seq[i][arg_count] != NULL) arg_count++;
+        new->seq[i] = malloc((arg_count + 1) * sizeof(char*));
+        for (int j = 0; j < arg_count; j++)
+            new->seq[i][j] = strdup(src->seq[i][j]);
+
+        new->seq[i][arg_count] = NULL;
+    }
+
+    new->seq[seq_count] = NULL;
+
+    return new;
+}
+
 void execution(struct cmdline *l){
     char ***seq = l->seq;
     int count = 0;
@@ -328,7 +361,6 @@ void execution(struct cmdline *l){
         return;
     }
 
-    // change: added pid to each, so when we manage the jobs we manage them by pid (attention les pipes même si plusieur ont toujours un seul job)
     pid_t pid;
     if (count == 1) {
         pid = simplecmd(l, 0);
@@ -340,12 +372,12 @@ void execution(struct cmdline *l){
         pid = multiple_pipes(l,count);
     }
 
-     // now we have the PID of the job leader
+    // now we have the PID of the job leader
 
     job_t job;
     job.pid = pid;
     job.id = generate_new_id(tableau_global);
-    job.l = l;
+    job.l = copy_cmdline(l);
 
     if (l->background) {
         job.status = JOB_BACKGROUND;
