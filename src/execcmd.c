@@ -278,8 +278,14 @@ void execution(struct cmdline *l){
     while (seq[count]!=0){
         count++;
     }
+    if (strcmp(seq[0][0], "stop") == 0) {
+        stop(seq[0]);
+        return;
+    }
+
     if (strcmp(seq[0][0],"quit") == 0){
         quit();
+        return;
     }
 
     if (strcmp(seq[0][0], "jobs") == 0) {
