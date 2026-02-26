@@ -11,6 +11,10 @@ void quit(){
 
 void sigchild_handler(int sig){
     pid_t pid;
+    sigset_t block_set, prev_mask;
+    Sigfillset(&block_set);
+    Sigdelset(&block_set, SIGCHLD);
+    Sigprocmask(SIG_BLOCK, &block_set, &prev_mask);
     int status;
     int saved_errno = errno;
     while ((pid = waitpid(-1, &status, WNOHANG | WUNTRACED)) > 0){
@@ -39,9 +43,15 @@ void sigchild_handler(int sig){
         }
     }
     errno = saved_errno;
+    Sigprocmask(SIG_SETMASK, &prev_mask, NULL);
 }
 
 void sigint_handler(int sig){
+    sigset_t block_set, prev_mask;
+    Sigfillset(&block_set);
+    Sigdelset(&block_set, SIGINT);
+    Sigprocmask(SIG_BLOCK, &block_set, &prev_mask);
+
     for (int i = 0; i<MAXJOBS;i++){
         if (tableau_global[i].status == JOB_FOREGROUND){
             Kill(-tableau_global[i].pid,SIGINT);
@@ -49,9 +59,17 @@ void sigint_handler(int sig){
             break;
         }
     }
+
+    Sigprocmask(SIG_SETMASK, &prev_mask, NULL);
+
 }
 
 void sigtstp_handler(int sig){
+    sigset_t block_set, prev_mask;
+    Sigfillset(&block_set);
+    Sigdelset(&block_set, SIGTSTP);
+    Sigprocmask(SIG_BLOCK, &block_set, &prev_mask);
+
     for (int i = 0; i<MAXJOBS;i++){
         if (tableau_global[i].status == JOB_FOREGROUND){
             Kill(-tableau_global[i].pid,SIGTSTP);
@@ -63,6 +81,8 @@ void sigtstp_handler(int sig){
             break;
         }
     }
+
+    Sigprocmask(SIG_SETMASK, &prev_mask, NULL);
 }
 
 
