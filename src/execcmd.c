@@ -1,4 +1,5 @@
 #include "execcmd.h"
+#include <wordexp.h>
 
 job_tableau tableau_global;
 
@@ -298,6 +299,36 @@ struct cmdline* copy_cmdline(struct cmdline *src){ // sert a faire un deep copy 
     return new;
 }
 
+void expand_command(char ***seq){
+    for (int i = 0; seq[i] != NULL; i++) {
+        char **old_args = seq[i];
+        int j = 0;
+        // nb d'arguments
+        while (old_args[j] != NULL) j++;
+        wordexp_t p;
+        int flags = WRDE_NOCMD;
+        // construire un temporary string depuis les arguments
+        // wordexp fait le rest
+        char buffer[1024] = "";
+        for (int k = 0; k < j; k++) {
+            strcat(buffer, old_args[k]);
+            strcat(buffer, " ");
+        }
+        if (wordexp(buffer, &p, flags) != 0) {
+            fprintf(stderr, "expansion error\n");
+            continue;
+        }
+        // Allocate new argument list
+        char **new_args = malloc((p.we_wordc + 1) * sizeof(char*));
+        for (size_t k = 0; k < p.we_wordc; k++) {
+            new_args[k] = strdup(p.we_wordv[k]);
+        }
+        new_args[p.we_wordc] = NULL;
+        seq[i] = new_args;
+        wordfree(&p);
+    }
+}
+
 void execution(struct cmdline *l){
     char ***seq = l->seq;
     int count = 0;
@@ -345,12 +376,15 @@ void execution(struct cmdline *l){
 
     pid_t pid;
     if (count == 1) {
+        expand_command(l->seq);
         pid = simplecmd(l, 0);
     }
     else if (count == 2) {
+        expand_command(l->seq);
         pid = two_pipes(l);
     }
     else {
+        expand_command(l->seq);
         pid = multiple_pipes(l,count);
     }
 
