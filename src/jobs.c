@@ -159,3 +159,28 @@ void bg(char **cmd){
 
     printf("bg: job not found or not stopped\n");
 }
+
+void stop(char **cmd){
+    if (cmd[1] == NULL){
+        printf("stop: job id required\n");
+        return;
+    }
+    int id; 
+    if (cmd[1][0] == '%'){
+        id = atoi(cmd[1] + 1);
+    }
+    else{
+        id = atoi(cmd[1]);
+    }
+    for (int i = 0; i<MAXJOBS;i++){
+        if (tableau_global[i].id == id && (tableau_global[i].status == JOB_BACKGROUND || tableau_global[i].status == JOB_FOREGROUND)){
+            job_t *job = &tableau_global[i];
+            job->status = JOB_STOPPED;
+            printf("[%d]    stopped    ", job->id);
+            print_command(job->l);
+            printf("\n");
+            Kill(job->pid, SIGTSTP);
+            return;
+        }
+    }
+}

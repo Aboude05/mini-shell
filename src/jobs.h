@@ -46,4 +46,6 @@ void fg(char **cmd);
 
 void bg(char **cmd);
 
+void stop(char **cmd);
+
 #endif
