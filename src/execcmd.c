@@ -137,11 +137,15 @@ pid_t two_pipes(struct cmdline *l){
     if (pid1 == 0) {
         if (l->in != NULL) {
             int fd_in = open(l->in, O_RDONLY);
-            dup2(fd_in, 0);
-            close(fd_in);
+            if (fd_in < 0) { 
+                fprintf(stderr, "%s: %s\n", l->in, strerror(errno));
+                exit(EXIT_FAILURE);
+            }
+            Dup2(fd_in, 0);
+            Close(fd_in);
         }
         Close(fd[0]);
-        dup2(fd[1], STDOUT_FILENO);
+        Dup2(fd[1], STDOUT_FILENO);
         setpgid(0, 0); // leader 
         execvp(cmd1[0],cmd1);
     }
@@ -149,11 +153,15 @@ pid_t two_pipes(struct cmdline *l){
     if (pid2 == 0) {
         if (l->out != NULL) {
             int fd_out = open(l->out, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
-            dup2(fd_out, 1);
-            close(fd_out);
+            if (fd_out < 0){
+                fprintf(stderr, "%s: %s\n", l->out, strerror(errno));
+                exit(EXIT_FAILURE);
+            }
+            Dup2(fd_out, 1);
+            Close(fd_out);
         }
         Close(fd[1]);
-        dup2(fd[0], STDIN_FILENO);
+        Dup2(fd[0], STDIN_FILENO);
         setpgid(0, pid1); // joindre leader group
         execvp(cmd2[0],cmd2);
     }
@@ -180,6 +188,15 @@ pid_t multiple_pipes(struct cmdline *l, int n){
         Close(fd[0]);
         Dup2(fd[1], STDOUT_FILENO); 
         Close(fd[1]);  
+        if (l->in != NULL) {
+            int fd_in = open(l->in, O_RDONLY);
+            if (fd_in < 0) { 
+                fprintf(stderr, "%s: %s\n", l->in, strerror(errno));
+                exit(EXIT_FAILURE);
+            }
+            Dup2(fd_in, STDIN_FILENO);
+            Close(fd_in);
+        }
         setpgid(0, 0);   // leader
         execvp(cmd1[0], cmd1);
     }
@@ -214,6 +231,15 @@ pid_t multiple_pipes(struct cmdline *l, int n){
     if (pid_last == 0) {
         Dup2(prev_fd, STDIN_FILENO);  
         Close(prev_fd);
+        if (l->out != NULL) {
+            int fd_out = open(l->out, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd_out < 0) {
+                fprintf(stderr, "%s: %s\n", l->out, strerror(errno));
+                exit(EXIT_FAILURE);
+            }
+            Dup2(fd_out, STDOUT_FILENO);
+            Close(fd_out);
+        }
         setpgid(0, pid_last); // joindre leader group
         execvp(cmd_last[0], cmd_last);
     }

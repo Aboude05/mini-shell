@@ -70,8 +70,7 @@ int generate_new_id(job_tableau tableau){ // we can simply do an incrementation 
 
 job_t* find_job_by_pid(job_tableau tableau, pid_t pid){
     for (int i = 0; i < MAXJOBS; i++) {
-        if (tableau[i].pid == pid &&
-            tableau[i].status != JOB_UNUSED)
+        if (tableau[i].pid == pid && tableau[i].status != JOB_UNUSED)
             return &tableau[i];
     }
     return NULL;
@@ -81,8 +80,7 @@ job_t* find_job_by_pid(job_tableau tableau, pid_t pid){
 void afficher_jobs(job_tableau tableau){
     for (int i = 0; i < MAXJOBS; i++) {
 
-        if (tableau[i].status == JOB_BACKGROUND ||
-            tableau[i].status == JOB_STOPPED) {
+        if (tableau[i].status == JOB_BACKGROUND || tableau[i].status == JOB_STOPPED) {
 
             job_t *job = &tableau[i];
 
@@ -116,8 +114,7 @@ void fg(char **cmd){
         id = atoi(cmd[1]);
     }
     for (int i = 0; i < MAXJOBS; i++) {
-        if (tableau_global[i].id == id &&
-            tableau_global[i].status != JOB_UNUSED) {
+        if (tableau_global[i].id == id && tableau_global[i].status != JOB_UNUSED) {
             job_t *job = &tableau_global[i];
             job->status = JOB_FOREGROUND;
             printf("[%d]    running    ", job->id);
@@ -145,8 +142,7 @@ void bg(char **cmd){
         id = atoi(cmd[1]);
     }
     for (int i = 0; i < MAXJOBS; i++) {
-        if (tableau_global[i].id == id &&
-            tableau_global[i].status == JOB_STOPPED) {
+        if (tableau_global[i].id == id && tableau_global[i].status == JOB_STOPPED) {
             job_t *job = &tableau_global[i];
             job->status = JOB_BACKGROUND;
             printf("[%d]    resumed    ", job->id);
