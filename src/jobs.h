@@ -12,16 +12,16 @@ typedef enum {
     JOB_BACKGROUND,
     JOB_STOPPED,
     JOB_DONE
-} job_status_t;
+} job_status_t; // enumaration des états possibles
 
 typedef struct {
     int id;                 
     pid_t pid;               
-    job_status_t status;    // 0 unused, 1 used? but we need more than two cases? enumartion   
+    job_status_t status;    
     struct cmdline *l;      
-} job_t;
+} job_t; //strcuture de job
 
-typedef job_t job_tableau[MAXJOBS];
+typedef job_t job_tableau[MAXJOBS]; // tableau de job ayant 10 comme nombre de job max
 
 extern job_tableau tableau_global;
 
